@@ -13,9 +13,8 @@
 
 ## 系统要求
 
-- Windows 10 / 11（x64）
+- Windows
 - 翻译需要联网，并在设置中填入自己的 API Key（OpenAI 兼容接口，默认 DeepSeek）
-- 阅读 PDF 不需要联网
 
 ## 下载安装
 
@@ -32,14 +31,6 @@ pnpm install
 pnpm build
 pnpm start
 ```
-
-打包 Windows 安装包：
-
-```bash
-node scripts/pack.mjs
-```
-
-打包需要本机存在翻译引擎运行时（默认从 `D:\edge dowbload\pdf2zh-v2.10.2-BabelDOC-v0.7.1-with-assets-win64\pdf2zh` 同步），可用 `--sync-engine` 重新同步。
 
 ## 技术栈
 
