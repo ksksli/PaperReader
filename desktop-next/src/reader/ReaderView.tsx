@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PdfPane, type OutlineItem, type OutlineSource, type PaneHandle, type PaneViewState } from "./PdfPane";
 import { Button, Input, Menu, type MenuItem } from "../shell/ui";
-import { IconSearch, IconMore, IconFileText, IconClose } from "../shell/icons";
+import { IconSearch, IconMore, IconFileText, IconClose, PanelLeftClose, PanelLeftOpen } from "../shell/icons";
 import { SelectionBubble } from "./SelectionBubble";
 import type {
   Anchor,
@@ -96,6 +96,8 @@ async function callBusiness(method: string, params: Record<string, unknown>): Pr
 
 export function ReaderView(props: ReaderViewPropsWithCallbacks): React.JSX.Element {
   const {
+    sidebarCollapsed,
+    onToggleSidebar,
     docId,
     documentId,
     title,
@@ -112,6 +114,23 @@ export function ReaderView(props: ReaderViewPropsWithCallbacks): React.JSX.Eleme
   const rootRef = useRef<HTMLDivElement | null>(null);
   const leftRef = useRef<PaneHandle>(null);
   const rightRef = useRef<PaneHandle>(null);
+
+  const toggleSidebar = useCallback(() => {
+    leftRef.current?.preserveScaleOnNextResize();
+    rightRef.current?.preserveScaleOnNextResize();
+    onToggleSidebar();
+  }, [onToggleSidebar]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || event.altKey || event.shiftKey || event.repeat || event.key.toLowerCase() !== "b") return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      toggleSidebar();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleSidebar]);
 
 
 
@@ -1055,6 +1074,14 @@ export function ReaderView(props: ReaderViewPropsWithCallbacks): React.JSX.Eleme
   return (
     <div className="rdr-root" data-testid="reader" ref={rootRef}>
       <div className={`rdr-toolbar${compact ? " is-compact" : ""}${narrow ? " is-narrow" : ""}`} data-testid="reader-toolbar">
+        <Button variant="quiet" size="icon" className="rdr-btn rdr-sidebar-toggle"
+          data-testid="sidebar-toggle" aria-controls="paper-reader-sidebar"
+          aria-expanded={!sidebarCollapsed} aria-keyshortcuts="Control+B"
+          aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+          title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+          onClick={toggleSidebar}>
+          {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+        </Button>
         <div className="rdr-title" title={title}><IconFileText size={17} />
           <span className="rdr-title__text">{title || "未命名文献"}</span>
         </div>
