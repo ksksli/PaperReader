@@ -11,6 +11,11 @@ directories:
 asar: false
 npmRebuild: false
 
+# Reuse the Electron binary already installed under node_modules instead of
+# downloading electron-v<version>-win32-x64.zip on every pack (GitHub is not
+# reachable here without a proxy).
+electronDist: node_modules/electron/dist
+
 files:
   - build/**/*
   - package.json
