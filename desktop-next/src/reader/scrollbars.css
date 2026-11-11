@@ -1,0 +1,61 @@
+/* ============================================================================
+ * Lightweight, always-visible scrollbars for the PDF reading panes.
+ *
+ * Why this file exists (diagnosed in a hidden Electron window):
+ *  - `.viewerContainer` itself is already `position:absolute; inset:0;
+ *    overflow:auto`, and the flex chain (`.rdr-body` → `.rdr-stage` →
+ *    `.rdr-pane` → `.pane` → `.viewerWrap`) resolves a real height, so the
+ *    pane was technically scrollable (scrollHeight > clientHeight, scrollTop
+ *    settable). The visible problem was the scrollbar itself: `shell.css` only
+ *    sets `.workspace__content ::-webkit-scrollbar { width/height }` and never
+ *    styles `-webkit-scrollbar-thumb`, so Chromium reserves the 10px gutter but
+ *    paints no thumb/track — on Windows the pane looked like it had no
+ *    scrollbar and horizontally clipped content could not be dragged into view.
+ *  - These rules style the scrollbar pseudo-elements for the two pane viewers
+ *    only (never the whole window/toolbar), keeping `overflow:auto` so the bar
+ *    still appears only while the pane actually overflows.
+ *
+ * Imported from `src/app/theme.css` so it ships through the postcss build.
+ * ========================================================================== */
+
+.rdr-pane .viewerContainer {
+  /* Horizontal scrolling must stay available when a zoomed PDF page is wider
+     than the pane (`.pdfViewer` is `width:max-content`); this is a no-op for
+     the default state and keeps the shell/window without scrollbars. */
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* --- vertical/horizontal bar: 10px, rounded track + thumb --------------- */
+
+.rdr-pane .viewerContainer::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.rdr-pane .viewerContainer::-webkit-scrollbar-track {
+  background: rgba(31, 36, 41, 0.035);
+  border-radius: 999px;
+  margin: 2px;
+}
+
+.rdr-pane .viewerContainer::-webkit-scrollbar-thumb {
+  background: rgba(31, 36, 41, 0.2);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.rdr-pane .viewerContainer::-webkit-scrollbar-thumb:hover {
+  background: rgba(31, 36, 41, 0.34);
+  background-clip: padding-box;
+}
+
+.rdr-pane .viewerContainer::-webkit-scrollbar-thumb:active {
+  background: rgba(31, 36, 41, 0.45);
+  background-clip: padding-box;
+}
+
+.rdr-pane .viewerContainer::-webkit-scrollbar-corner {
+  background: transparent;
+}

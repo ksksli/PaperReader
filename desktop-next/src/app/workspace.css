@@ -1,0 +1,204 @@
+/* Paper Reader / quiet workspace. App-specific layout follows HeroUI layers.
+   Do not style canvas/textLayer internals: PDF.js owns their geometry. */
+.sidebar[hidden] { display: none; }
+.rdr-sidebar-toggle { flex: 0 0 30px; }
+:root, .light, [data-theme="light"] {
+  color-scheme: light;
+  --bg: #f8f7f5;
+  --panel: #fffefd;
+  --sidebar: #f3f2f0;
+  --canvas: #ebeae7;
+  --ink: #29272c;
+  --secondary: #625e65;
+  --muted: #827d85;
+  --border: #e2dfdf;
+  --borderSoft: #eeebea;
+  --surface: #fffefd;
+  --accent: #75658b;
+  --accentHover: #635376;
+  --accentSoft: #eeebf2;
+  --accent-soft: var(--accentSoft);
+  --border-soft: var(--borderSoft);
+  --hover: #eae7e8;
+  --pressed: #e1dde3;
+  --radius-sm: 6px;
+  --radius: 9px;
+  --radius-lg: 16px;
+  --background: #f8f7f5;
+  --foreground: #29272c;
+  --field-background: #fffefd;
+  --field-foreground: #29272c;
+  --focus: #75658b;
+  --accent-foreground: #ffffff;
+  --shadow-panel: 0 24px 80px #29232e24, 0 1px 5px #29232e0c;
+  --shadow-menu: 0 8px 30px #29232e14, 0 1px 4px #29232e0c;
+  --font-body: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+}
+
+.app { padding: 0; background: var(--bg); }
+.workspace { background: var(--bg); }
+.sidebar { border: 0; border-right: 1px solid var(--border); border-radius: 0; background: var(--sidebar); }
+.sidebar__top { padding: 8px 10px 0; gap: 6px; }
+
+.sidebar__import.btn { height: 36px; background: #38333e; border-color: #38333e; color: white; box-shadow: 0 1px 2px #29272c18; }
+.sidebar__import.btn:hover { background: #49414f; }
+.sidebar__search { margin-top: 5px; }
+.sidebar .sidebar__search-input { height: 34px; padding-left: 30px; border-color: transparent; background: #eae8e680; }
+.sidebar__search-input:focus { background: var(--panel); }
+.sidebar__list-head { margin: 18px 0 8px; padding: 0 4px; }
+.sidebar__list-title { text-transform: none; font-size: 11px; font-weight: 500; color: var(--muted); }
+.sidebar__list { padding: 0 10px; }
+.history-row { min-height: 70px; padding: 12px 10px; gap: 10px; border: 1px solid transparent; border-radius: 10px; margin-bottom: 4px; }
+.history-row:hover { background: #eae7e880; }
+.history-row--active { background: var(--panel); border-color: var(--borderSoft); box-shadow: 0 1px 3px #29272c08; }
+.history-row--active:hover { background: var(--panel); }
+.history-row__file { flex: 0 0 30px; height: 36px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 7px; background: #ffffff70; color: var(--muted); }
+.history-row--active .history-row__file { color: var(--accent); border-color: #dcd5e5; }
+.history-row__body { gap: 7px; }
+.history-row__title { font-weight: 500; font-size: 12px; line-height: 1.5; }
+.history-row__meta { font-size: 10px; gap: 8px; }
+.status-chip { border: 0; background: transparent; padding: 0; color: var(--muted); font-size: 10px; }
+.status-chip--translated { color: #607965; background: transparent; }
+.history-row__more { flex: 0 0 22px; }
+.sidebar__footer { padding: 12px; border-top: 1px solid var(--borderSoft); }
+.sidebar__settings { height: 36px; border-radius: 8px; padding: 0 10px; color: var(--secondary); }
+.sidebar--collapsed .sidebar__top { padding: 8px 0 0; gap: 6px; }
+
+.sidebar--collapsed .sidebar__import { width: 36px; }
+.sidebar__empty { color: var(--muted); font-size: 12px; padding: 22px 12px; }
+
+/* Keep HeroUI's semantics and press/focus states; apply compact desktop density. */
+.btn { gap: 6px; border-radius: 8px; min-width: 0; font-size: 12px; font-weight: 500; }
+.btn--primary { background: var(--accent); border-color: var(--accent); }
+.btn--primary:hover { background: var(--accentHover); }
+.btn--quiet { background: transparent; box-shadow: none; }
+.btn--quiet:hover { background: var(--hover); }
+.btn--icon { width: 30px; min-width: 30px; padding: 0; }
+.btn[data-focus-visible], button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:disabled, .btn[data-disabled] { opacity: .45; cursor: default; }
+.btn__label { min-width: 0; }
+.input, .select { border-radius: 8px; height: 36px; box-shadow: 0 1px 2px #29272c04; }
+.input:focus, .select:focus { border-color: var(--accent); outline: 2px solid #75658b18; }
+.select--mini { height: 24px; box-shadow: none; background: transparent; }
+
+/* Empty state: one import action in the sidebar; the entire workspace accepts drops. */
+.import-target { position: relative; padding: 32px; }
+.import-dropzone { border: 0; background: transparent; width: auto; min-height: 0; padding: 36px; gap: 16px; }
+.import-dropzone--active { background: var(--accentSoft); }
+.import-dropzone__icon { width: 68px; height: 80px; border: 1px solid var(--border); border-radius: 12px; color: #a19aa7; background: var(--panel); box-shadow: 0 3px 6px #29272c04; margin-bottom: 5px; }
+.import-dropzone__title { font-size: 20px; letter-spacing: -.5px; font-weight: 550; }
+.import-dropzone__text { color: var(--muted); font-size: 12px; }
+.import-shortcut { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; color: #9d97a1; font-size: 10px; }
+kbd { padding: 2px 5px; background: #eeeceb; border: 1px solid var(--border); border-radius: 4px; font: inherit; }
+.drop-overlay { background: #75658b12; border: 2px solid var(--accent); }
+
+/* Reading toolbar: title, mode segment, page, zoom, optional inspectors. */
+.rdr-toolbar { height: 58px; min-height: 58px; gap: 16px; padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.rdr-title { gap: 9px; flex: 1 1 200px; min-width: 45px; max-width: none; }
+.rdr-title > svg { flex: 0 0 auto; color: var(--muted); }
+.rdr-title__text { font-size: 12px; font-weight: 550; }
+.rdr-modes { border: 0; padding: 3px; gap: 1px; border-radius: 9px; background: #f1efef; overflow: visible; }
+.rdr-btn { border: 0; height: 30px; min-height: 30px; background: transparent; border-radius: 7px; padding: 0 8px; gap: 4px; box-shadow: none; color: var(--secondary); }
+.rdr-btn .btn__label { display: inline-flex; align-items: center; gap: 4px; }
+.rdr-btn--mode { height: 27px; min-height: 27px; padding: 0 11px; font-size: 12px; }
+.rdr-btn--mode + .rdr-btn--mode { border-left: 0; }
+.rdr-btn--mode.is-active { color: var(--ink); background: var(--panel); box-shadow: 0 1px 4px #29272c12; }
+.rdr-btn.is-active { color: var(--accent); }
+.rdr-group { gap: 2px; }
+.rdr-page { border-right: 1px solid var(--borderSoft); padding-right: 12px; }
+.rdr-page-input { width: 34px; height: 28px; border: 0; background: #f4f2f2; border-radius: 6px; }
+.rdr-page-total { min-width: 24px; font-size: 11px; }
+.rdr-zoom-percent { min-width: 48px; font-size: 11px; }
+.rdr-zoom [data-testid="fit-width"] { margin-left: 6px; }
+.rdr-end { margin-left: auto; gap: 3px; }
+.rdr-end .rdr-btn { font-size: 12px; }
+.rdr-menu { border-radius: 11px; padding: 5px; }
+.rdr-menu-item { justify-content: flex-start; height: 32px; }
+.rdr-menu-item .btn__label { display: flex; align-items: center; gap: 6px; }
+.rdr-root .pane__head { height: 29px; padding: 0 16px; background: #f8f7f5; border-bottom: 1px solid var(--border); font-size: 10px; }
+.rdr-pane.is-active .pane__head { box-shadow: none; color: var(--accent); }
+.rdr-splitter { flex-basis: 7px; background: var(--canvas); border-left: 1px solid #d8d4d7; border-right: 1px solid #d8d4d7; position: relative; }
+.rdr-splitter::after { content: ""; position: absolute; top: calc(50% - 16px); left: 2px; width: 1px; height: 32px; background: #aaa2ae; }
+.rdr-splitter:hover { background: #d8d2df; }
+.rdr-btn--primary { background: var(--accent); color: white; padding: 0 15px; }
+.rdr-btn--primary:hover { background: var(--accentHover); }
+.rdr-translate__hint { max-width: 220px; }
+.taskbar { min-height: 30px; padding: 4px 16px; background: var(--panel); }
+
+.rdr-toc { position: relative; inset: auto; flex: 0 0 256px; width: 256px; min-width: 0; background: var(--panel); border: 0; border-left: 1px solid var(--border); border-radius: 0; box-shadow: none; overflow: hidden; display: flex; flex-direction: column; }
+.rdr-toc__head { min-height: 48px; height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 16px; border-bottom: 1px solid var(--borderSoft); }
+
+.rdr-toc__tabs { border: 0; gap: 8px; }
+.rdr-toc__tab { border: 0; background: transparent; padding: 5px 8px; border-radius: 6px; font-size: 12px; }
+.rdr-toc__tab.is-active { background: var(--accentSoft); color: var(--accent); }
+.rdr-toc__search { margin: 12px; width: calc(100% - 24px); border-radius: 8px; background: #f5f3f3; height: 32px; }
+.rdr-toc__source { font-size: 10px; padding: 6px 8px 12px; color: var(--muted); }
+.rdr-toc__list { padding: 0 10px 16px; }
+.rdr-toc__row { margin: 2px 0; }
+.rdr-toc__item { height: auto; min-height: 32px; font-size: 12px; white-space: normal; text-align: left; justify-content: flex-start; }
+.rdr-toc__item .btn__label { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* HeroUI Modal supplies focus trapping, focus restoration, Escape and dismiss. */
+.paper-modal-backdrop { background: #29232e33; backdrop-filter: blur(3px); z-index: 500; }
+.paper-modal-container { max-width: calc(100vw - 48px); padding: 0; }
+.dialog { width: 100%; padding: 0; gap: 0; border: 1px solid #ffffff80; max-height: calc(100vh - 56px); border-radius: 16px; background: var(--panel); }
+.dialog__head { height: 60px; flex-direction: row; padding: 0 20px 0 24px; }
+.dialog__title { font-size: 16px; font-weight: 600; letter-spacing: -.3px; }
+.dialog__body { padding: 22px 24px; }
+.dialog__footer { min-height: 60px; padding: 12px 20px; background: var(--panel); }
+.settings-dialog { height: min(730px, calc(100vh - 56px)); }
+.settings-dialog .dialog__body { padding: 0; overflow: auto; gap: 0; }
+.settings-dialog .dialog__footer { justify-content: flex-end; }
+.settings-dialog .dialog__error { flex: 1; }
+.settings-content { min-width: 0; padding: 18px 24px; }
+.settings-group { border: 0; border-bottom: 1px solid var(--borderSoft); border-radius: 0; background: transparent; padding: 0 0 16px; margin-bottom: 16px; gap: 10px; }
+.settings-group:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.settings-group__title { font-size: 13px; font-weight: 600; margin-bottom: 2px; letter-spacing: 0; }
+.settings-content .field-row { gap: 16px; }
+.settings-content .field-row:has(.key-row) { grid-template-columns: minmax(140px, .8fr) minmax(200px, 1.2fr); }
+.settings-content .key-row { width: 100%; align-items: center; }
+.settings-content .key-row > .input { flex: 1; min-width: 0; width: 0; }
+.settings-content .field__label { font-size: 12px; font-weight: 500; }
+.settings-content .field__hint { font-size: 10px; color: var(--muted); line-height: 1.7; }
+.checkbox { gap: 9px; font-size: 12px; }
+.checkbox__input { accent-color: var(--accent); }
+.paper-checkbox { display: block; width: 100%; font-size: 12px; }
+.paper-checkbox [data-slot="checkbox-content"] { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 0; }
+.paper-checkbox [data-slot="checkbox-control"] { flex: 0 0 15px; width: 15px; height: 15px; border: 1px solid #cac4cc; border-radius: 4px; box-shadow: none; }
+.paper-checkbox[data-selected] [data-slot="checkbox-control"] { background: var(--accent); border-color: var(--accent); color: white; }
+.paper-checkbox [data-slot="label"] { font-size: 12px; color: var(--secondary); }
+.paper-select { width: 100%; max-width: none; min-width: 0; height: auto; border: 0; border-radius: 0; padding: 0; box-shadow: none; background: transparent; }
+.paper-select [data-slot="select-trigger"] { height: 36px; min-height: 36px; font-size: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); box-shadow: 0 1px 2px #29272c04; }
+.paper-select [data-slot="select-trigger"]:focus-visible { outline: 2px solid var(--accent); }
+.dir-row { flex-wrap: wrap; }
+.dir-row > .input { flex-basis: 100%; }
+.settings-dialog .dir-row { flex-wrap: nowrap; align-items: center; }
+.settings-dialog .dir-row > .input { flex: 1; width: 0; min-width: 0; }
+
+@media (max-width: 1150px) {
+  .rdr-toolbar { gap: 8px; padding: 0 12px; }
+  .rdr-title > svg { display: none; }
+  .rdr-zoom [data-testid="fit-width"] { display: none; }
+  .rdr-toc { flex-basis: 224px; width: 224px; }
+}
+@media (max-width: 980px) {
+  .rdr-toolbar { height: auto; min-height: 58px; display: flex; flex-wrap: wrap; padding: 10px 12px; row-gap: 7px; }
+  .rdr-title { flex-basis: calc(100% - 200px); max-width: none !important; }
+  .rdr-modes { margin-left: auto; }
+  .rdr-toolbar .rdr-page-total { display: inline; }
+  .settings-content { padding: 16px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* Make an active translation visible even while the reader is in focus. */
+.taskbar {
+  min-height: 54px;
+  padding: 9px 16px;
+  background: #f0fdf4;
+  border-top: 1px solid #86efac;
+}
+.taskbar .taskbar__stage, .taskbar .taskbar__percent { color: #166534; font-weight: 650; }
+.taskbar .progress.taskbar__progress { height: 7px; background: #ccebd8; border-radius: 5px; }
+.taskbar .taskbar__progress .progress__fill { background: #16a34a; border-radius: 5px; }

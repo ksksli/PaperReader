@@ -1,0 +1,7 @@
+@import "tailwindcss" source("../");
+@import "@heroui/styles";
+@import "./styles.css";
+@import "./shell.css";
+@import "./workspace.css";
+@import "../reader/bubble.css";
+@import "../reader/scrollbars.css";

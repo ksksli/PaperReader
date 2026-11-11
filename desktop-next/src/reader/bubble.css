@@ -1,0 +1,168 @@
+/* ============================================================================
+ * Selection context tooltip (selection bubble)
+ *
+ * Collapsed state is a single compact pill (~32px, capsule radius, very light
+ * 1px border + shadow, HeroUI-neutral surface) with a Languages icon + 翻译.
+ * There is no outer white card and no large padding; the optional translation
+ * result expands underneath the pill, inside the same bubble element.
+ *
+ * Imported from `src/app/theme.css` so it ships through the postcss build.
+ * Tokens come from `src/app/shell.css` / `workspace.css`; no new dependency is
+ * introduced and PDF.js-owned text geometry is untouched.
+ * ========================================================================== */
+
+/* Collapsed pill: element itself is the visible surface (measured by the UI
+   checks for height / capsule radius / shadow). */
+.rdr-bubble {
+  position: fixed;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: 220px;
+  height: 32px;
+  padding: 0;
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--border, #dfe3e8);
+  border-radius: 999px;
+  box-shadow: 0 1px 3px rgba(31, 36, 41, 0.08);
+  color: var(--ink, #1f2429);
+  font-family: var(--font-body, "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif);
+  font-size: var(--font-sm, 12px);
+  line-height: 1.5;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.rdr-bubble:not(.is-expanded):hover {
+  background: var(--hover, #e9edf1);
+  border-color: var(--borderSoft, #eceff2);
+}
+
+/* The whole pill is the click target; the HeroUI Button itself stays invisible. */
+.rdr-bubble__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 13px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-size: var(--font-sm, 12px);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rdr-bubble__trigger:hover,
+.rdr-bubble__trigger[data-hover] {
+  background: transparent;
+}
+
+.rdr-bubble__trigger:focus-visible {
+  outline: 2px solid var(--focus, #75658b);
+  outline-offset: 2px;
+}
+
+.rdr-bubble__icon {
+  flex: 0 0 auto;
+  color: var(--secondary, #4b5563);
+}
+
+.rdr-bubble__label {
+  display: inline-block;
+}
+
+/* Expanded: keep the same element, turn it into a soft tooltip card with the
+   result section below; still no full-width white sheet. */
+.rdr-bubble.is-expanded {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  height: auto;
+  padding: 6px;
+  gap: 6px;
+  border-radius: 14px;
+  background: var(--panel, #ffffff);
+}
+
+.rdr-bubble.is-expanded .rdr-bubble__trigger {
+  align-self: flex-start;
+  height: 24px;
+  padding: 0 4px;
+  justify-content: flex-start;
+}
+
+.rdr-bubble.is-expanded .rdr-bubble__icon {
+  width: 14px;
+  height: 14px;
+}
+
+.rdr-bubble__result {
+  width: auto;
+  max-height: 120px;
+  overflow-y: auto;
+  padding: 6px 8px;
+  background: var(--bg, #f6f7f9);
+  border: 1px solid var(--borderSoft, #eceff2);
+  border-radius: 10px;
+  font-size: var(--font-sm, 12px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rdr-bubble__result.is-error {
+  background: var(--dangerSoft, #f8e9e7);
+  border-color: transparent;
+}
+
+.rdr-bubble__result.is-loading {
+  color: var(--muted, #7b8794);
+}
+
+.rdr-bubble__result-text {
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink, #1f2429);
+}
+
+.rdr-bubble__result.is-error .rdr-bubble__result-text {
+  color: var(--danger, #b4443c);
+}
+
+.rdr-bubble__result-code {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--muted, #7b8794);
+  letter-spacing: 0.02em;
+}
+
+.rdr-bubble__loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary, #4b5563);
+}
+
+.rdr-bubble__spinner {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border: 2px solid var(--border, #dfe3e8);
+  border-top-color: var(--accent, #2f6fb3);
+  border-radius: 50%;
+  animation: rdr-bubble-spin 0.8s linear infinite;
+}
+
+@keyframes rdr-bubble-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "paper-reader-next",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Paper Reader：Electron + React + TypeScript + PDF.js 桌面 PDF 阅读与翻译客户端",
+  "type": "module",
+  "main": "build/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/start.mjs",
+    "typecheck": "tsc --noEmit",
+    "pack": "node scripts/pack.mjs",
+    "pack:dir": "node scripts/pack.mjs --dir-only",
+    "pack:sync": "node scripts/pack.mjs --sync-engine --sync-assets"
+  },
+  "dependencies": {
+    "@heroui/react": "^3.2.7",
+    "@heroui/styles": "^3.2.7",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.2.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "0.28.2",
+    "postcss": "^8.5.32",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9.3"
+  },
+  "author": "Paper Reader"
+}
