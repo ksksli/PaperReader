@@ -22,7 +22,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
@@ -56,14 +56,25 @@ function run(command, commandArgs, options = {}) {
   if (result.status !== 0) throw new Error(`${command} exited with ${result.status}`);
 }
 
-function findWithCmd(fileName) {
+function findInCache(fileName) {
   const base = path.join(process.env.LOCALAPPDATA ?? "", "electron-builder", "Cache");
   if (!existsSync(base)) return null;
-  const result = spawnSync("cmd", ["/c", "dir", "/s", "/b", `"${base}\\${fileName}"`], {
-    encoding: "utf8",
-  });
-  const lines = (result.stdout ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  return lines.length > 0 ? lines[0] : null;
+  const stack = [base];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    let entries;
+    try {
+      entries = readdirSync(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else if (entry.name.toLowerCase() === fileName.toLowerCase()) return full;
+    }
+  }
+  return null;
 }
 
 function robocopy(from, to) {
@@ -192,6 +203,13 @@ Section "Install"
   File /r "${files}"
   WriteUninstaller "$INSTDIR\\Uninstall.exe"
 
+  ; Seed the per-user BabelDOC cache once, so the app never has to download or
+  ; copy 336 MB at startup. Failure is non-fatal (translation then reports the
+  ; missing-asset error).
+  CreateDirectory "$PROFILE\\.cache"
+  nsExec::ExecToLog 'robocopy "$INSTDIR\\resources\\babeldoc-assets" "$PROFILE\\.cache\\babeldoc" /E /NFL /NDL /NJH /NJS /NP'
+  Pop $0
+
   CreateDirectory "$SMPROGRAMS\\Paper Reader"
   CreateShortcut "$SMPROGRAMS\\Paper Reader\\Paper Reader.lnk" "$INSTDIR\\Paper Reader.exe"
   CreateShortcut "$DESKTOP\\Paper Reader.lnk" "$INSTDIR\\Paper Reader.exe"
@@ -254,7 +272,7 @@ async function main() {
   console.log(`[pack] 移除 __pycache__：${removed} 个目录`);
 
   // 4. NSIS installer (local compiler from electron-builder cache)
-  const makensis = findWithCmd("makensis.exe");
+  const makensis = findInCache("makensis.exe");
   if (!makensis) {
     console.warn("[pack] 未找到 makensis.exe，跳过安装包。先运行一次 `pnpm exec electron-builder --win nsis` 以缓存 NSIS。");
   } else {
@@ -265,7 +283,7 @@ async function main() {
   }
 
   // 5. portable zip
-  const sevenZip = findWithCmd("7za.exe");
+  const sevenZip = findInCache("7za.exe");
   const zipPath = path.join(RELEASE, `${PRODUCT}-${VERSION}-win64.zip`);
   if (!sevenZip) {
     console.warn("[pack] 未找到 7za.exe，跳过便携 zip。");

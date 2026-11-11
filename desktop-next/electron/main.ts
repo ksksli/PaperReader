@@ -757,45 +757,31 @@ function resolveLegacyDir(): string | undefined {
   return fromEnv ? path.resolve(fromEnv) : undefined;
 }
 
-/**
- * Packaged layout: `<resources>/engine/pdf2zh` (runtime + site-packages) and
- * `<resources>/engine/engine_worker.py` (+ `<resources>/engine/desktop/*`).
- * Point the Python host at them explicitly so a moved/renamed install still
- * works; in the dev checkout this block is skipped and the ancestor scan wins.
- */
+/** Packaged layout: <resources>/engine/{pdf2zh, engine_worker.py, desktop}. */
 function applyPackagedEngineEnv(): void {
   if (!app.isPackaged) return;
   const engineRoot = path.join(process.resourcesPath, "engine");
-  if (!process.env.PAPER_READER_ENGINE && existsSync(path.join(engineRoot, "pdf2zh"))) {
-    process.env.PAPER_READER_ENGINE = path.join(engineRoot, "pdf2zh");
-  }
-  const worker = path.join(engineRoot, "engine_worker.py");
-  if (!process.env.PAPER_READER_ENGINE_WORKER && existsSync(worker)) {
-    process.env.PAPER_READER_ENGINE_WORKER = worker;
-  }
+  process.env.PAPER_READER_ENGINE = path.join(engineRoot, "pdf2zh");
+  process.env.PAPER_READER_ENGINE_WORKER = path.join(engineRoot, "engine_worker.py");
+  process.env.PAPER_READER_PYTHON = path.join(engineRoot, "pdf2zh", "runtime", "python.exe");
 }
 
 /**
- * BabelDOC keeps its layout model/fonts/CMaps in `%USERPROFILE%\.cache\babeldoc`
- * and this app forbids network asset downloads, so a fresh install must seed
- * that cache from `<resources>/babeldoc-assets` once before the first
- * translation. The copy is skipped when the marker model already exists.
+ * Portable builds have no installer to seed `%USERPROFILE%\\.cache\\babeldoc`;
+ * installed builds already contain that cache, so this is a one-time copy that
+ * only runs for the portable layout and never blocks the host from starting.
  */
-async function ensureBabeldocAssets(): Promise<void> {
+async function seedBabeldocAssets(): Promise<void> {
   if (!app.isPackaged) return;
   const source = path.join(process.resourcesPath, "babeldoc-assets");
-  const modelFile = path.join("models", "doclayout_yolo_docstructbench_imgsz1024.onnx");
-  if (!existsSync(path.join(source, "models"))) return;
   const home = process.env.USERPROFILE?.trim();
-  if (!home) return;
+  if (!home || !existsSync(source)) return;
   const target = path.join(home, ".cache", "babeldoc");
-  if (existsSync(path.join(target, modelFile))) return;
+  if (existsSync(path.join(target, "models"))) return;
   try {
     await fs.cp(source, target, { recursive: true, force: false, errorOnExist: false });
     console.log("[assets] BabelDOC 本地模型与字体已初始化");
   } catch (error) {
-    // Not fatal: the user can still open PDFs; translation will report the
-    // missing-asset error with an actionable message.
     console.error("[assets] 初始化 BabelDOC 资源失败", describeError(error).message);
   }
 }
@@ -804,30 +790,17 @@ function createPythonHost(): PythonHost {
   return new PythonHost({ dataDir: resolveDataDir(), legacyDir: resolveLegacyDir() });
 }
 
-/**
- * Start the host after the window is up. A failure is logged but never crashes
- * the app and never triggers an automatic restart loop; the renderer simply
- * receives HOST_NOT_READY until the next app launch.
- */
-async function startHostInBackground(): Promise<void> {
+/** Start the host and complete the protocol handshake before any window is shown. */
+async function startHost(): Promise<void> {
   const active = createPythonHost();
   host = active;
   bindHostEvents(active);
-  try {
-    await active.start();
-    const hello = await active.request(METHODS.hostHello, {});
-    console.log(
-      `[python-host] 握手成功 hostVersion=${hello.hostVersion} readOnly=${hello.readOnly} store=${hello.storePath}` +
-        ` python=${active.pythonExecutable}（来源 ${active.pythonPathSource}）`,
-    );
-  } catch (error) {
-    const message = isHostError(error)
-      ? `${error.code}: ${error.message}`
-      : error instanceof Error
-        ? error.message
-        : String(error);
-    console.error(`[python-host] 启动/握手失败（本阶段 renderer 未接 business，不影响阅读器）：${message}`);
-  }
+  await active.start();
+  const hello = await active.request(METHODS.hostHello, {});
+  console.log(
+    `[python-host] 握手成功 hostVersion=${hello.hostVersion} readOnly=${hello.readOnly} store=${hello.storePath}` +
+      ` python=${active.pythonExecutable}（来源 ${active.pythonPathSource}）`,
+  );
 }
 
 function describeError(error: unknown): { code?: string; message: string } {
@@ -841,7 +814,7 @@ function describeError(error: unknown): { code?: string; message: string } {
 // App bootstrap
 // ---------------------------------------------------------------------------
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // Remove Electron's default File/Edit/View/Window/Help menu.
   Menu.setApplicationMenu(null);
   // Taskbar identity so Windows groups the window under the brand icon.
@@ -849,7 +822,16 @@ app.whenReady().then(() => {
   applyPackagedEngineEnv();
   registerProtocols();
   registerBusinessIpc({ getHost: () => host, handle: (channel, callback) => handle(channel, callback) });
-  void ensureBabeldocAssets().finally(() => startHostInBackground());
+  try {
+    await startHost();
+  } catch (error) {
+    const message = describeError(error).message;
+    console.error("[python-host] 启动失败", message);
+    dialog.showErrorBox("Paper Reader 启动失败", `本机服务未能启动：${message}`);
+    app.exit(1);
+    return;
+  }
+  await seedBabeldocAssets();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

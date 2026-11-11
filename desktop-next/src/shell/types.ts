@@ -158,7 +158,7 @@ export interface PaperReaderBridge {
   task: {
     subscribe(callback: (event: TaskShellEvent) => void): () => void;
     snapshot(): Promise<TranslationStatus>;
-    cancel?(jobId: string): Promise<{ cancelled: boolean }>;
+    cancel(jobId: string): Promise<{ cancelled: boolean }>;
   };
   /** Native import entry points. */
   import: {
@@ -182,13 +182,6 @@ export interface PaperReaderBridge {
   settings: {
     pickDirectory(): Promise<string | null>;
   };
-}
-
-/** Whether the bridge exposes the preload-owned drag/drop hook. */
-export function hasBridgeDropHook(): boolean {
-  const holder = window as unknown as { paperReader?: PaperReaderBridge };
-  const imp = holder.paperReader?.import as undefined | { onDrop?: unknown };
-  return typeof imp?.onDrop === "function";
 }
 
 /** Opaque handle returned by `doc.handle`; no filesystem path is exposed. */

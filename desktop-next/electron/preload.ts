@@ -18,8 +18,6 @@ import {
 } from "../shared/protocol";
 
 const MAX_METHOD_LENGTH = 128;
-/** Enough to cover the first progress events before the renderer subscribes. */
-const MAX_BUFFERED_EVENTS = 256;
 
 function businessFailure(code: HostErrorCode, message: string): BusinessCallResult<never> {
   return { ok: false, error: { code, message } };
@@ -30,15 +28,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 // ---------------------------------------------------------------------------
-// Task event stream
-//
-// The bridge buffers events from preload start so that the *first* progress
-// event is never lost while the renderer is still mounting. `task.subscribe`
-// replays the buffer, then streams live events; `library.changed` is forwarded
-// on the same channel.
+// Task event stream (`task.*` and `library.changed` on one channel).
 // ---------------------------------------------------------------------------
 
-const bufferedEvents: BridgeEvent[] = [];
 const eventListeners = new Set<(event: BridgeEvent) => void>();
 
 function normalizeBridgeEvent(payload: unknown): BridgeEvent | null {
@@ -58,8 +50,6 @@ function normalizeBridgeEvent(payload: unknown): BridgeEvent | null {
 ipcRenderer.on(IPC_CHANNELS.taskEvent, (_event, payload: unknown) => {
   const normalized = normalizeBridgeEvent(payload);
   if (!normalized) return;
-  bufferedEvents.push(normalized);
-  if (bufferedEvents.length > MAX_BUFFERED_EVENTS) bufferedEvents.shift();
   for (const listener of [...eventListeners]) {
     try {
       listener(normalized);
@@ -157,18 +147,9 @@ const api = {
       invokeEnvelope<RevealResult>(IPC_CHANNELS.docReveal, { id, side }),
   },
 
-  /** Translation task events/snapshot. First progress event is buffered. */
+  /** Translation task events/snapshot. */
   task: {
     subscribe: (callback: (event: BridgeEvent) => void): (() => void) => {
-      if (typeof callback !== "function") return () => undefined;
-      // Replay buffered events first, then deliver live events.
-      for (const event of [...bufferedEvents]) {
-        try {
-          callback(event);
-        } catch {
-          // ignore listener errors
-        }
-      }
       eventListeners.add(callback);
       return () => {
         eventListeners.delete(callback);

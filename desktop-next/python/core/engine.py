@@ -33,137 +33,41 @@ from core import paths
 ACTIVE_STATES = ("hashing", "running", "cancelling")
 #: 终态。
 TERMINAL_STATES = ("finished", "failed", "cancelled")
-#: 引擎根目录名（与 desktop/paths.py 的 ENGINE_SUBDIR 一致）。
-ENGINE_SUBDIR = Path("engine") / "pdf2zh"
-#: 取消后等待 worker 自行退出的时间。
-CANCEL_GRACE_SECONDS = 10.0
-#: 引擎事件里允许缺省进度的上限。
-MAX_ERROR_LENGTH = 700
+#: 发行布局：``<resources>/engine/pdf2zh``；源码布局由 ``scripts/start.mjs`` 通过环境变量指定。
+DEFAULT_ENGINE_RELATIVE = Path("engine") / "pdf2zh"
 
 
-class TranslationUnavailable(CoreError):
-    """本机缺少翻译引擎运行时（明确不可用，不伪造进度）。"""
+def _resolve_engine_root():
+    """引擎根目录（含 ``runtime/`` 与 ``site-packages/``）。
 
-    code = "TRANSLATION_UNAVAILABLE"
-
-
-def _env_flag(name):
-    return os.environ.get(name, "").strip() in ("1", "true", "True", "yes")
-
-
-def convert_overall_progress(value):
-    """把 BabelDOC 0.7.1 的 ``overall_progress``（**0..100**）换算为 0..1。
-
-    锁定版本 ``progress_monitor.calculate_current_progress`` 返回百分比，
-    因此固定按 100 换算（0→0、0.5→0.005、25→0.25、100→1），不使用
-    “>1 才除 100”的启发式。非法/非有限值返回 ``None``。
+    打包版由主进程设置 ``PAPER_READER_ENGINE``；源码版由 ``scripts/start.mjs`` 设置。
+    环境变量缺失时退回工作目录下的 ``engine/pdf2zh``。
     """
 
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    number = float(value)
-    if not math.isfinite(number):
-        return None
-    return max(0.0, min(1.0, number / 100.0))
-
-
-def _ancestor_dirs(path, limit=8):
-    """``path`` 本身 + 最多 ``limit`` 层父目录（不依赖 Path.parents 切片）。"""
-
-    result = [Path(path)]
-    count = 0
-    for parent in Path(path).parents:
-        result.append(parent)
-        count += 1
-        if count >= limit:
-            break
-    return result
-
-
-def _search_bases(module_file=None, cwd=None):
-    """候选根目录：模块所在目录的祖先 + 当前工作目录的祖先（去重保序）。"""
-
-    module_dir = Path(module_file or __file__).resolve().parent
-    bases = []
-    for base in _ancestor_dirs(module_dir) + _ancestor_dirs(
-        Path(cwd if cwd is not None else Path.cwd()).resolve()
-    ):
-        if base not in bases:
-            bases.append(base)
-    return bases
-
-
-def _resolve_engine_root(module_file=None, cwd=None):
-    """解析引擎根目录（含 ``runtime/`` 与 ``site-packages/``）。
-
-    覆盖源码布局（祖先目录里的
-    ``pdf2zh-v2.10.2-BabelDOC-v0.7.1-with-assets-win64/pdf2zh``）、
-    build 布局与发行布局（``<app>/engine/pdf2zh``）。
-    """
-
-    candidates = []
     override = os.environ.get("PAPER_READER_ENGINE")
     if override:
-        candidates.append(Path(override))
-    for base in _search_bases(module_file, cwd):
-        candidates.append(base / ENGINE_SUBDIR)
-        candidates.append(
-            base
-            / "pdf2zh-v2.10.2-BabelDOC-v0.7.1-with-assets-win64"
-            / "pdf2zh"
-        )
-    for candidate in candidates:
-        if (candidate / "runtime" / "python.exe").is_file():
-            return candidate
-    return candidates[0] if candidates else Path("engine") / "pdf2zh"
+        return Path(override)
+    return Path.cwd() / DEFAULT_ENGINE_RELATIVE
+
+
+def _resolve_worker_script():
+    """``engine_worker.py`` 路径；同样只认环境变量与默认布局。"""
+
+    override = os.environ.get("PAPER_READER_ENGINE_WORKER")
+    if override:
+        return Path(override)
+    return _resolve_engine_root().parent / "engine_worker.py"
 
 
 def _worker_root(worker_script):
-    """返回 ``engine_worker.py`` 期望的模块根目录（含 ``desktop/reference_guard.py``）。
-
-    与 worker 自身逻辑一致：``<worker_dir>/desktop/reference_guard.py`` 存在
-    则根为 worker 目录（发行布局），否则为上一级（源码布局）。
-    """
+    """``engine_worker.py`` 期望的模块根（含 ``desktop/reference_guard.py``）。"""
 
     worker_dir = Path(worker_script).resolve().parent
     if (worker_dir / "desktop" / "reference_guard.py").is_file():
         return worker_dir
     if (worker_dir.parent / "desktop" / "reference_guard.py").is_file():
         return worker_dir.parent
-    return None
-
-
-def _resolve_worker_script(module_file=None, cwd=None):
-    """解析 ``engine_worker.py``，覆盖源码 / build / 发行布局。
-
-    依次尝试：显式 env 覆盖 → 各候选根下 ``desktop/engine_worker.py``、
-    ``engine/engine_worker.py`` → 引擎根旁边 ``engine_worker.py``；优先返回
-    能找到 ``desktop/reference_guard.py`` 的候选，保证 worker 可导入。
-    """
-
-    candidates = []
-    override = os.environ.get("PAPER_READER_ENGINE_WORKER")
-    if override:
-        candidates.append(Path(override))
-    engine_root = _resolve_engine_root(module_file, cwd)
-    bases = _search_bases(module_file, cwd)
-    for base in bases:
-        candidates.append(base / "desktop" / "engine_worker.py")
-        candidates.append(base / "engine" / "engine_worker.py")
-    candidates.append(engine_root.parent / "engine_worker.py")
-    ordered = []
-    for candidate in candidates:
-        if candidate not in ordered:
-            ordered.append(candidate)
-    fallback = None
-    for candidate in ordered:
-        if not candidate.is_file():
-            continue
-        if fallback is None:
-            fallback = candidate
-        if _worker_root(candidate) is not None:
-            return candidate
-    return fallback if fallback is not None else ordered[0]
+    return worker_dir.parent
 
 
 def _format_stage(value):

@@ -13,7 +13,7 @@
  *     (an infinite restart loop would hide the failure from the user).
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import {
@@ -75,7 +75,6 @@ export interface PythonHostOptions {
 export interface PythonHostDiagnostics {
   pythonPath: string;
   pythonSource: PythonPathSource;
-  pythonCandidates: readonly string[];
   args: string[];
   pid: number | null;
   running: boolean;
@@ -135,32 +134,16 @@ function truncateForLog(text: string, limit = 300): string {
 }
 
 /** Where the interpreter path came from, surfaced in diagnostics/reports. */
-export type PythonPathSource =
-  | "explicit"
-  | "PAPER_READER_PYTHON"
-  | "PAPER_READER_ENGINE_PYTHON"
-  | "engine-runtime"
-  | "PATH";
+export type PythonPathSource = "explicit" | "PAPER_READER_PYTHON" | "engine-runtime" | "PATH";
 
 export interface PythonResolution {
   /** Interpreter used for spawn. */
   path: string;
   /** Why this interpreter was chosen. */
   source: PythonPathSource;
-  /** Ordered candidates that were considered (for diagnostics). */
-  candidates: string[];
-  /** Existing candidate that was picked, or null when falling back to PATH. */
+  /** The resolved file exists on disk (null when falling back to PATH). */
   existing: string | null;
 }
-
-/** Installed engine runtime directory names (no absolute drive paths). */
-const ENGINE_RUNTIME_RELATIVE = [
-  ["engine", "pdf2zh", "runtime", "python.exe"],
-  ["pdf2zh", "runtime", "python.exe"],
-] as const;
-
-/** e.g. `pdf2zh-v2.10.2-BabelDOC-v0.7.1-with-assets-win64` in dev layouts. */
-const ENGINE_DIR_PATTERN = /^pdf2zh/i;
 
 function isExistingFile(candidate: string): boolean {
   try {
@@ -170,113 +153,31 @@ function isExistingFile(candidate: string): boolean {
   }
 }
 
-function isExistingDirectory(candidate: string): boolean {
-  try {
-    return existsSync(candidate) && statSync(candidate).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Engine-runtime candidates under one search root. Nothing is hardcoded to a
- * drive letter: the roots are derived from the app layout (see resolvePythonResolution),
- * and `pdf2zh-<version>/pdf2zh/runtime/python.exe` directories are discovered by scan.
- */
-function engineRuntimeCandidates(root: string): string[] {
-  const candidates: string[] = [];
-  for (const relative of ENGINE_RUNTIME_RELATIVE) {
-    candidates.push(path.join(root, ...relative));
-  }
-  try {
-    for (const entry of readdirSync(root, { withFileTypes: true })) {
-      if (!entry.isDirectory() || !ENGINE_DIR_PATTERN.test(entry.name)) continue;
-      candidates.push(path.join(root, entry.name, "pdf2zh", "runtime", "python.exe"));
-    }
-  } catch {
-    // Unreadable root: just keep the fixed relative candidates.
-  }
-  return candidates;
-}
-
-/**
- * Resolve the Python interpreter without hardcoding any absolute user path:
- *
- *   1. explicit `options.override`
- *   2. `PAPER_READER_PYTHON`
- *   3. `PAPER_READER_ENGINE_PYTHON`
- *   4. engine runtime discovered from the app layout:
- *        <app>/engine/pdf2zh/runtime/python.exe (packaged layout)
- *        <app>/pdf2zh-<engine-version>/pdf2zh/runtime/python.exe (dev/dropped-in)
- *      searching the app directory and a few ancestors
- *   5. `python` from PATH
- *
- * When the chosen interpreter fails later, PythonHost reports every candidate
- * it tried so the failure is actionable instead of a bare ENOENT.
+ * Packaged builds pin `<resources>/engine/pdf2zh/runtime/python.exe`; source
+ * checkouts set `PAPER_READER_PYTHON` in `scripts/start.mjs`. No directory
+ * scanning, no candidate lists.
  */
 export function resolvePythonResolution(
-  options: { override?: string; appHostPath?: string; env?: NodeJS.ProcessEnv } = {},
+  options: { override?: string; env?: NodeJS.ProcessEnv } = {},
 ): PythonResolution {
   const env = options.env ?? process.env;
 
   const explicit = options.override?.trim();
   if (explicit) {
-    return { path: explicit, source: "explicit", candidates: [explicit], existing: isExistingFile(explicit) ? explicit : null };
+    return { path: explicit, source: "explicit", existing: isExistingFile(explicit) ? explicit : null };
   }
   const fromEnv = env.PAPER_READER_PYTHON?.trim();
   if (fromEnv) {
-    return {
-      path: fromEnv,
-      source: "PAPER_READER_PYTHON",
-      candidates: [fromEnv],
-      existing: isExistingFile(fromEnv) ? fromEnv : null,
-    };
+    return { path: fromEnv, source: "PAPER_READER_PYTHON", existing: isExistingFile(fromEnv) ? fromEnv : null };
   }
-  const fromEngineEnv = env.PAPER_READER_ENGINE_PYTHON?.trim();
-  if (fromEngineEnv) {
-    return {
-      path: fromEngineEnv,
-      source: "PAPER_READER_ENGINE_PYTHON",
-      candidates: [fromEngineEnv],
-      existing: isExistingFile(fromEngineEnv) ? fromEngineEnv : null,
-    };
-  }
-
-  // Search roots: the app directory plus a few ancestors (dev checkout,
-  // dropped-in engine, packaged resources parent) — never a hardcoded drive.
-  // appHostPath is `<appRoot>/build/python/app_host.py`.
-  const appHostPath = path.resolve(options.appHostPath ?? defaultAppHostPath());
-  const pythonDir = path.dirname(appHostPath);
-  const buildDir = path.dirname(pythonDir);
-  const appRoot = path.dirname(buildDir);
-  const roots: string[] = [];
-  const pushRoot = (candidate: string | undefined) => {
-    if (!candidate) return;
-    const resolved = path.resolve(candidate);
-    if (!roots.includes(resolved) && isExistingDirectory(resolved)) roots.push(resolved);
-  };
-  pushRoot(buildDir);
-  let root = appRoot;
-  for (let depth = 0; depth < 4 && root && root !== path.dirname(root); depth += 1) {
-    pushRoot(root);
-    root = path.dirname(root);
-  }
-  if (typeof process.resourcesPath === "string" && process.resourcesPath) {
-    pushRoot(process.resourcesPath);
-    pushRoot(path.dirname(process.resourcesPath));
-  }
-
-  const candidates: string[] = [];
-  for (const searchRoot of roots) {
-    for (const candidate of engineRuntimeCandidates(searchRoot)) {
-      if (!candidates.includes(candidate)) candidates.push(candidate);
+  if (process.resourcesPath) {
+    const packaged = path.join(process.resourcesPath, "engine", "pdf2zh", "runtime", "python.exe");
+    if (isExistingFile(packaged)) {
+      return { path: packaged, source: "engine-runtime", existing: packaged };
     }
   }
-  const existing = candidates.find(isExistingFile) ?? null;
-  if (existing) {
-    return { path: existing, source: "engine-runtime", candidates, existing };
-  }
-  return { path: "python", source: "PATH", candidates: [...candidates, "python"], existing: null };
+  return { path: "python", source: "PATH", existing: null };
 }
 
 /** Convenience wrapper returning only the interpreter path. */
@@ -293,7 +194,6 @@ export class PythonHost {
   private readonly dataDir: string;
   private readonly pythonPath: string;
   private readonly pythonSource: PythonPathSource;
-  private readonly pythonCandidates: readonly string[];
   private readonly appHostPath: string;
   private readonly legacyDir?: string;
   private readonly extraArgs: string[];
@@ -340,14 +240,9 @@ export class PythonHost {
     env.PYTHONUTF8 = "1";
     this.env = env;
 
-    const resolution = resolvePythonResolution({
-      override: options.pythonPath,
-      appHostPath: this.appHostPath,
-      env,
-    });
+    const resolution = resolvePythonResolution({ override: options.pythonPath, env });
     this.pythonPath = resolution.path;
     this.pythonSource = resolution.source;
-    this.pythonCandidates = resolution.candidates;
 
     this.legacyDir = options.legacyDir ? path.resolve(options.legacyDir) : undefined;
     this.extraArgs = options.extraArgs ?? [];
@@ -379,11 +274,6 @@ export class PythonHost {
   /** Why this interpreter was chosen (`PAPER_READER_PYTHON`, engine layout, ...). */
   get pythonPathSource(): PythonPathSource {
     return this.pythonSource;
-  }
-
-  /** Ordered interpreter candidates considered during resolution. */
-  get pythonPathCandidates(): readonly string[] {
-    return this.pythonCandidates;
   }
 
   get spawnArgs(): readonly string[] {
@@ -537,7 +427,6 @@ export class PythonHost {
     return {
       pythonPath: this.pythonPath,
       pythonSource: this.pythonSource,
-      pythonCandidates: [...this.pythonCandidates],
       args: [...this.args],
       pid: this.child?.pid ?? null,
       running: this.running,
@@ -803,14 +692,12 @@ export class PythonHost {
    * every candidate that was tried (no silent ENOENT, no retry loop).
    */
   private startFailure(reason: string): HostError {
-    const attempted = this.pythonCandidates.length > 0 ? this.pythonCandidates.join("；") : this.pythonPath;
     return new HostError(
       "HOST_START_FAILED",
-      `无法启动 Python host（${this.pythonPath}，来源 ${this.pythonSource}）：${reason}；已尝试的候选解释器：${attempted}`,
+      `无法启动 Python host（${this.pythonPath}，来源 ${this.pythonSource}）：${reason}`,
       {
         pythonPath: this.pythonPath,
         pythonSource: this.pythonSource,
-        pythonCandidates: [...this.pythonCandidates],
         reason,
       },
     );

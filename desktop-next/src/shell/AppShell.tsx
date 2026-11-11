@@ -14,20 +14,16 @@ import type {
   TranslationStatus,
 } from "./types";
 import {
-  bridgeAvailable,
   businessCall,
   cancelTask,
   docExportTranslation,
   docHandle,
   docReveal,
-  dropHookAvailable,
-  droppedFilePaths,
   errorText,
   pickDirectory,
   pickPdfPaths,
   subscribeDroppedPaths,
   subscribeTasks,
-  supportsDirectoryPicker,
   taskSnapshot,
   validateDroppedPaths,
 } from "./bridge";
@@ -71,7 +67,6 @@ function isActiveTask(task: TranslationStatus | undefined | null): task is Trans
 export function ShellApp() {
   const [bootState, setBootState] = useState<BootState>("loading");
   const [bootMessage, setBootMessage] = useState("");
-  const [bootKey, setBootKey] = useState(0);
   const [readOnly, setReadOnly] = useState<{ value: boolean; reason: string } | null>(null);
 
   const [documents, setDocuments] = useState<DocView[]>([]);
@@ -241,13 +236,6 @@ export function ShellApp() {
   // -------------------------------------------------------------------- boot
   useEffect(() => {
     let cancelled = false;
-    if (!bridgeAvailable()) {
-      setBootState("error");
-      setBootMessage(
-        "本机业务服务未连接：没有检测到 window.paperReader.business。请从 Paper Reader 客户端主程序启动，而不是用浏览器直接打开页面。",
-      );
-      return undefined;
-    }
     setBootState("loading");
     void (async () => {
       try {
@@ -289,7 +277,7 @@ export function ShellApp() {
     return () => {
       cancelled = true;
     };
-  }, [bootKey]);
+  }, []);
 
   // ------------------------------------------------------------------- tasks
   /**
@@ -298,18 +286,11 @@ export function ShellApp() {
    * the internal directory when publishing failed), so retry a few times before
    * giving up; readers must never keep the pre-task token.
    */
-  const refreshAfterTask = async (documentId: string, attempt = 0): Promise<void> => {
+  const refreshAfterTask = async (_documentId: string): Promise<void> => {
     const list = await refreshLibraryRef.current();
-    if (list) {
-      const active = list.find((doc) => doc.id === activeIdRef.current);
-      if (active) await syncHandlesRef.current(active);
-      const target = list.find((doc) => doc.documentId === documentId);
-      if (target?.translationExists) return;
-    }
-    if (attempt < 3) {
-      await new Promise((resolve) => window.setTimeout(resolve, 350));
-      await refreshAfterTask(documentId, attempt + 1);
-    }
+    if (!list) return;
+    const active = list.find((doc) => doc.id === activeIdRef.current);
+    if (active) await syncHandlesRef.current(active);
   };
   const refreshAfterTaskRef = useRef(refreshAfterTask);
   refreshAfterTaskRef.current = refreshAfterTask;
@@ -468,20 +449,6 @@ export function ShellApp() {
   useEffect(() => {
     handlePickRef.current = handlePick;
   }, [handlePick]);
-
-  const handleDropFiles = useCallback(
-    async (files: File[]): Promise<void> => {
-      setDropActive(false);
-      if (files.length === 0) return;
-      try {
-        const paths = await droppedFilePaths(files);
-        await importPathsRef.current(paths);
-      } catch (error) {
-        pushToast("error", errorText(error));
-      }
-    },
-    [pushToast],
-  );
 
   // ----------------------------------------------------------------- settings
   const saveSettingsPatch = useCallback(
@@ -821,12 +788,8 @@ export function ShellApp() {
         event.preventDefault();
         dragDepth.current = 0;
         setDropActive(false);
-        // With the preload-owned hook the drop is resolved there (File.path is
-        // not available under contextIsolation); the root handler only clears
-        // the visual overlay.
-        if (!dropHookAvailable()) {
-          void handleDropFiles(Array.from(event.dataTransfer?.files ?? []));
-        }
+        // The preload resolves native drop paths; this handler only clears the
+        // visual overlay.
       }}
     >
       {bootState === "ready" ? (
@@ -895,7 +858,6 @@ export function ShellApp() {
               ) : (
                 <ImportTarget
                   onPick={() => void handlePick()}
-                  onDropFiles={(files) => void handleDropFiles(files)}
                   dropActive={dropActive}
                   disabled={readOnlyActive || importBusy}
                   busy={importBusy}
@@ -918,14 +880,7 @@ export function ShellApp() {
         <div className="boot-state boot-state--error" data-testid="boot-error">
           <h1>无法启动 Paper Reader</h1>
           <p className="boot-state__detail">{bootMessage || "启动时发生未说明的错误。"}</p>
-          <p className="boot-state__hint">
-            {bootMessage.includes("桥接") || bootMessage.includes("window.paperReader")
-              ? "请从 Paper Reader 客户端主程序启动；若在开发环境，请先完成构建并确认 Python host 可以启动。"
-              : "可以点下方“重试”；若仍然失败，请保留这条错误信息，便于排查本机服务与资料库状态。"}
-          </p>
-          <button type="button" className="btn btn--primary btn--md" onClick={() => setBootKey((key) => key + 1)}>
-            重试
-          </button>
+          <p className="boot-state__hint">请重新启动客户端；若仍然失败，请保留这条错误信息，便于排查本机服务与资料库状态。</p>
         </div>
       ) : (
         <div className="boot-state" data-testid="boot-loading">
@@ -948,7 +903,7 @@ export function ShellApp() {
         onClose={() => setSettingsOpen(false)}
         onPatch={saveSettingsPatch}
         onSaveKey={saveKey}
-        onPickDirectory={supportsDirectoryPicker() ? pickDirectory : undefined}
+        onPickDirectory={pickDirectory}
       />
 
       <TranslateDialog

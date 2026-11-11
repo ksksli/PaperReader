@@ -4,7 +4,6 @@ import { IconFileText } from "./icons";
 
 export interface ImportTargetProps {
   onPick: () => void;
-  onDropFiles: (files: File[]) => void;
   dropActive: boolean;
   disabled: boolean;
   busy: boolean;
@@ -15,7 +14,7 @@ export interface ImportTargetProps {
  * Empty workspace state: the only call to action before a paper is opened.
  * The whole area is a drop zone; multi-file drops import every PDF.
  */
-export function ImportTarget({ onPick, onDropFiles, dropActive, disabled, busy, hint }: ImportTargetProps) {
+export function ImportTarget({ onPick, dropActive, disabled, busy, hint }: ImportTargetProps) {
   const counter = useRef(0);
 
   return (
@@ -36,9 +35,10 @@ export function ImportTarget({ onPick, onDropFiles, dropActive, disabled, busy, 
           counter.current = Math.max(0, counter.current - 1);
         }}
         onDrop={(event) => {
+          // Path resolution is owned by the preload; only stop the browser
+          // default here.
           event.preventDefault();
           counter.current = 0;
-          onDropFiles(Array.from(event.dataTransfer?.files ?? []));
         }}
       >
         <div className="import-dropzone__icon" aria-hidden="true">
