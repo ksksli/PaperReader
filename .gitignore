@@ -181,3 +181,4 @@ desktop-next/*.log
 # packaging staging / artefacts
 desktop-next/packaging/
 desktop-next/release/
+*.lnk

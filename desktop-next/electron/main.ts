@@ -714,6 +714,17 @@ handle(IPC_CHANNELS.importPaths, async (_event, payload: unknown) => {
   return ok<ImportPathsResult>({ paths: validated.paths, rejected: validated.rejected });
 });
 
+handle(IPC_CHANNELS.settingsPickDirectory, async () => {
+  const window = BrowserWindow.getFocusedWindow() ?? mainWindow;
+  if (!window) return ok<string | null>(null);
+  const result = await dialog.showOpenDialog(window, {
+    title: "选择译文保存目录",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (result.canceled || !result.filePaths[0]) return ok<string | null>(null);
+  return ok<string | null>(result.filePaths[0]);
+});
+
 // ---------------------------------------------------------------------------
 // Python host lifecycle (stage 2)
 // ---------------------------------------------------------------------------
@@ -757,13 +768,33 @@ function resolveLegacyDir(): string | undefined {
   return fromEnv ? path.resolve(fromEnv) : undefined;
 }
 
-/** Packaged layout: <resources>/engine/{pdf2zh, engine_worker.py, desktop}. */
-function applyPackagedEngineEnv(): void {
-  if (!app.isPackaged) return;
-  const engineRoot = path.join(process.resourcesPath, "engine");
-  process.env.PAPER_READER_ENGINE = path.join(engineRoot, "pdf2zh");
-  process.env.PAPER_READER_ENGINE_WORKER = path.join(engineRoot, "engine_worker.py");
-  process.env.PAPER_READER_PYTHON = path.join(engineRoot, "pdf2zh", "runtime", "python.exe");
+/** Pin the local Python runtime and engine worker for both packaged and dev launches. */
+function applyEngineEnv(): void {
+  if (app.isPackaged) {
+    const engineRoot = path.join(process.resourcesPath, "engine");
+    process.env.PAPER_READER_ENGINE = path.join(engineRoot, "pdf2zh");
+    process.env.PAPER_READER_ENGINE_WORKER = path.join(engineRoot, "engine_worker.py");
+    process.env.PAPER_READER_PYTHON = path.join(engineRoot, "pdf2zh", "runtime", "python.exe");
+    return;
+  }
+  const repoRoot = path.resolve(BUILD_DIR, "..", "..");
+  if (!process.env.PAPER_READER_ENGINE) {
+    const engineCandidates = [
+      path.join(repoRoot, "engine", "pdf2zh"),
+      path.resolve(repoRoot, "..", "..", "pdf2zh-v2.10.2-BabelDOC-v0.7.1-with-assets-win64", "pdf2zh"),
+    ];
+    const engine = engineCandidates.find((candidate) => existsSync(path.join(candidate, "runtime", "python.exe")));
+    if (engine) {
+      process.env.PAPER_READER_ENGINE = engine;
+      if (!process.env.PAPER_READER_PYTHON) {
+        process.env.PAPER_READER_PYTHON = path.join(engine, "runtime", "python.exe");
+      }
+    }
+  }
+  if (!process.env.PAPER_READER_ENGINE_WORKER) {
+    const worker = path.join(repoRoot, "desktop", "engine_worker.py");
+    if (existsSync(worker)) process.env.PAPER_READER_ENGINE_WORKER = worker;
+  }
 }
 
 /**
@@ -819,7 +850,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   // Taskbar identity so Windows groups the window under the brand icon.
   app.setAppUserModelId("PaperReader");
-  applyPackagedEngineEnv();
+  applyEngineEnv();
   registerProtocols();
   registerBusinessIpc({ getHost: () => host, handle: (channel, callback) => handle(channel, callback) });
   try {

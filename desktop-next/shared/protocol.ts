@@ -680,6 +680,8 @@ export const IPC_CHANNELS = {
   importPick: "import:pick",
   /** import.paths(paths) → envelope(ImportPathsResult) */
   importPaths: "import:paths",
+  /** settings.pickDirectory() → envelope(string | null) */
+  settingsPickDirectory: "settings:pick-directory",
 } as const;
 
 

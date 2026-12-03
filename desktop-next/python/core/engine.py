@@ -33,8 +33,38 @@ from core import paths
 ACTIVE_STATES = ("hashing", "running", "cancelling")
 #: 终态。
 TERMINAL_STATES = ("finished", "failed", "cancelled")
+#: 取消后等待 worker 自行退出的时间。
+CANCEL_GRACE_SECONDS = 10.0
+#: 引擎错误消息的最大长度。
+MAX_ERROR_LENGTH = 700
 #: 发行布局：``<resources>/engine/pdf2zh``；源码布局由 ``scripts/start.mjs`` 通过环境变量指定。
 DEFAULT_ENGINE_RELATIVE = Path("engine") / "pdf2zh"
+
+
+class TranslationUnavailable(CoreError):
+    """本机缺少翻译引擎运行时（明确不可用，不伪造进度）。"""
+
+    code = "TRANSLATION_UNAVAILABLE"
+
+
+def _env_flag(name):
+    return os.environ.get(name, "").strip() in ("1", "true", "True", "yes")
+
+
+def convert_overall_progress(value):
+    """把 BabelDOC 0.7.1 的 ``overall_progress``（**0..100**）换算为 0..1。
+
+    锁定版本 ``progress_monitor.calculate_current_progress`` 返回百分比，
+    因此固定按 100 换算（0→0、0.5→0.005、25→0.25、100→1），不使用
+    “>1 才除 100”的启发式。非法/非有限值返回 ``None``。
+    """
+
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    if not math.isfinite(number):
+        return None
+    return max(0.0, min(1.0, number / 100.0))
 
 
 def _resolve_engine_root():
@@ -497,9 +527,13 @@ class Engine:
                 cache = load("cache")
                 location = str(paths.cache_path(self.data_dir))
                 entries = cache.load_entries(location)
-                kept = {key: entry for key, entry in entries.items()
-                        if not isinstance(entry, dict) or not entry.get("monoPath")
-                        or Path(entry["monoPath"]).resolve() != resolved}
+                kept = {
+                    key: entry
+                    for key, entry in entries.items()
+                    if not isinstance(entry, dict)
+                    or not (entry.get("path") or entry.get("monoPath"))
+                    or Path(entry.get("path") or entry["monoPath"]).resolve() != resolved
+                }
                 if len(kept) != len(entries):
                     cache.save_entries(location, kept)
             except Exception:

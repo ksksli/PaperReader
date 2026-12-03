@@ -13,18 +13,10 @@
 - Windows
 - 翻译需要联网，并在设置中填入自己的 API Key（OpenAI 兼容接口，默认 DeepSeek）
 
-## 下载安装
-
-**右侧 Releases 页面有安装包，下载 `Paper.Reader-0.1.0-setup.exe` 即可使用。**
-
-- 安装目录可自定义；安装程序会自动把约 336 MB 的翻译模型与字体初始化到当前用户目录，安装时间因此多约 30–60 秒。
-- 安装包未签名，SmartScreen 提示时选择“更多信息 → 仍要运行”。
-- 便携版（zip）解压即用，首次启动会自动完成同样的模型初始化。
-- 静默安装：`Paper.Reader-0.1.0-setup.exe /S`
-
 ## 从源码运行
 
 ```bash
+cd desktop-next
 pnpm install
 pnpm build
 pnpm start
@@ -33,3 +25,7 @@ pnpm start
 ## 技术栈
 
 Electron 45 · React 19 · TypeScript 5 · PDF.js 6 · HeroUI v3 · esbuild · Python 3.13（PDFMathTranslate-next / BabelDOC）
+
+## 开源协议与致谢
+
+本项目基于 [PDFMathTranslate-next](https://github.com/PDFMathTranslate/PDFMathTranslate-next) 与 [BabelDOC](https://github.com/funstory-ai/BabelDOC) 构建，遵循仓库根目录 [LICENSE](LICENSE) 中的 **GNU Affero General Public License v3.0 (AGPL-3.0)** 协议开源。

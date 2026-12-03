@@ -176,6 +176,11 @@ const api = {
      */
     onDrop: (callback: (paths: string[]) => void) => subscribeDrop(callback),
   },
+
+  /** Native settings helpers. */
+  settings: {
+    pickDirectory: () => invokeEnvelope<string | null>(IPC_CHANNELS.settingsPickDirectory),
+  },
 };
 
 contextBridge.exposeInMainWorld("paperReader", api);

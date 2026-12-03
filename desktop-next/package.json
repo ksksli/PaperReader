@@ -8,10 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node scripts/start.mjs",
-    "typecheck": "tsc --noEmit",
-    "pack": "node scripts/pack.mjs",
-    "pack:dir": "node scripts/pack.mjs --dir-only",
-    "pack:sync": "node scripts/pack.mjs --sync-engine --sync-assets"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@heroui/react": "^3.2.7",
@@ -26,7 +23,6 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "electron": "45.2.3",
-    "electron-builder": "^26.18.0",
     "esbuild": "0.28.2",
     "postcss": "^8.5.32",
     "tailwindcss": "^4.3.5",
